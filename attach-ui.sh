@@ -106,12 +106,30 @@ interfaces=json.loads(subprocess.check_output(["ip","-j","-4","addr","show"],tex
 if addr.is_unspecified or not any(str(addr)==a.get("local") for i in interfaces for a in i.get("addr_info",[])): sys.exit("Bind IP must be a local assigned IPv4 address")
 PYCODE
 if [[ "$bind" != 127.0.0.1 ]]; then echo "Only use a trusted LAN address; do not forward TCP/8989 from the internet."; fi
-read -r -s -p "Panel admin password (minimum 12 characters): " pass </dev/tty; echo
-(( ${#pass} >= 12 )) || fail "Password too short"
-read -r -s -p "Repeat password: " again </dev/tty; echo
-[[ "$pass" == "$again" ]] || fail "Passwords differ"
-hash=$(printf "%s" "$pass" | "$bin" hash-password)
-unset pass again
+read_admin_password() {
+    local LC_ALL=C.UTF-8 pass again
+    while true; do
+        IFS= read -r -s -p "Panel admin password (minimum 8 characters): " pass </dev/tty || fail "Input interrupted"
+        echo
+        if (( ${#pass} < 8 )); then
+            echo "Password too short. Enter at least 8 characters. Try again." >&2
+            continue
+        fi
+        if (( $(printf "%s" "$pass" | wc -c) > 4096 )); then
+            echo "Password exceeds 4096 bytes. Try again." >&2
+            continue
+        fi
+        IFS= read -r -s -p "Repeat password: " again </dev/tty || fail "Input interrupted"
+        echo
+        if [[ "$pass" != "$again" ]]; then
+            echo "Passwords differ. Try again." >&2
+            continue
+        fi
+        hash=$(printf "%s" "$pass" | "$bin" hash-password)
+        break
+    done
+}
+read_admin_password
 read -r -p "Install panel only? [y/N] " confirm </dev/tty
 [[ "$confirm" == y || "$confirm" == Y ]] || fail "Cancelled"
 install -d -m 0700 /etc/openvpn-control /etc/openvpn-control/tls /var/lib/openvpn-control /var/lib/openvpn-control/profiles

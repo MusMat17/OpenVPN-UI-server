@@ -14,12 +14,12 @@ Run in a root shell. Download the two release assets, verify, and extract in a t
 ```bash
 work=$(mktemp -d)
 cd "$work"
-release=https://github.com/MusMat17/OpenVPN-UI-server/releases/download/v0.2.0-attach.1
+release=https://github.com/MusMat17/OpenVPN-UI-server/releases/download/v0.2.0-attach.2
 wget "$release/attach-linux-amd64.tar.gz" "$release/attach-linux-amd64.tar.gz.sha256"
 sha256sum -c attach-linux-amd64.tar.gz.sha256 && tar -xzf attach-linux-amd64.tar.gz && sha256sum -c SHA256SUMS && bash attach-ui.sh
 ```
 
-Enter the directory or colon-separated directories containing existing `.ovpn` profiles (for example `/home/vpnadmin:/root`), then the assigned local IPv4 bind address (blank defaults to loopback), and an admin password of at least 12 characters. For loopback, use `ssh -L 8989:127.0.0.1:8989 user@192.168.1.100` and open `https://localhost:8989`. For a LAN bind address, use `https://192.168.1.100:8989` as an example.
+Enter the directory or colon-separated directories containing existing `.ovpn` profiles (for example `/home/vpnadmin:/root`), then the assigned local IPv4 bind address (blank defaults to loopback), and an admin password of at least 8 characters. Short or mismatched passwords repeat only the password prompts. For loopback, use `ssh -L 8989:127.0.0.1:8989 user@192.168.1.100` and open `https://localhost:8989`. For a LAN bind address, use `https://192.168.1.100:8989` as an example.
 
 To build from source, install Go 1.23 or later, run `bash build.sh`, then `sudo bash attach-ui.sh`. Do not use the native main-branch updater on the experimental Attach build.
 

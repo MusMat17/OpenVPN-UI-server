@@ -237,13 +237,16 @@ type View struct {
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
-		b, err := io.ReadAll(io.LimitReader(os.Stdin, 4096))
+		b, err := io.ReadAll(io.LimitReader(os.Stdin, 4099))
 		if err != nil {
 			log.Fatal(err)
 		}
 		s := strings.TrimRight(string(b), "\r\n")
-		if len(s) < 12 {
-			log.Fatal("password must be at least 12 characters")
+		if len(b) > 4098 || len(s) > 4096 || !utf8.ValidString(s) {
+			log.Fatal("password must be valid UTF-8 of at most 4096 bytes")
+		}
+		if utf8.RuneCountInString(s) < 8 {
+			log.Fatal("password must be at least 8 characters")
 		}
 		fmt.Println(hashPassword(s))
 		return

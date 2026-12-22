@@ -25,6 +25,8 @@ jobs:
           bash -n attach-ui.sh
           python3 -m unittest discover -s tests
           bash build.sh
+          if printf '%s' 'абвгдеж' | bin/openvpn-control-linux-amd64 hash-password >/dev/null; then exit 1; fi
+          printf '%s' 'абвгдежз' | bin/openvpn-control-linux-amd64 hash-password | grep -q '^pbkdf2-sha256:'
           sha256sum bin/openvpn-control-linux-amd64 > SHA256SUMS
           tar -czf attach-linux-amd64.tar.gz bin/openvpn-control-linux-amd64 SHA256SUMS attach-ui.sh ATTACH.md
           sha256sum attach-linux-amd64.tar.gz > attach-linux-amd64.tar.gz.sha256
@@ -41,9 +43,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v0.2.0-attach.1"
+          tag="v0.2.0-attach.2"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for subsequent source changes."
           else
-            gh release create "$tag" attach-linux-amd64.tar.gz attach-linux-amd64.tar.gz.sha256 --target "$GITHUB_SHA" --prerelease --title "OpenVPN Control Attach 0.2.0 preview 1" --notes "Experimental Attach Mode for Nyr TLS-Crypt and Angristan PKI/UNIX management. Does not reinstall or restart OpenVPN. See ATTACH.md before installation."
+            gh release create "$tag" attach-linux-amd64.tar.gz attach-linux-amd64.tar.gz.sha256 --target "$GITHUB_SHA" --prerelease --title "OpenVPN Control Attach 0.2.0 preview 2" --notes "Experimental Attach Mode for Nyr TLS-Crypt and Angristan PKI/UNIX management. Does not reinstall or restart OpenVPN. See ATTACH.md before installation."
           fi
