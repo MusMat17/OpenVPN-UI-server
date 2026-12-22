@@ -153,7 +153,7 @@
         <h2>＋ Новый клиент</h2>
         <p>Создание сертификата и параметров клиентского профиля</p>
       </div>
-      <span class="badge sand">{{if .Attach}}Attach Mode · Angristan{{else}}Split tunnel · {{.LAN}}{{end}}</span>
+      <span class="badge sand">{{if .Attach}}Attach Mode · {{if eq .Backend "nyr"}}Nyr{{else}}Angristan{{end}}{{else}}Split tunnel · {{.LAN}}{{end}}</span>
     </div>
     <div class="newgrid">
       <form id="client-form" method="post" action="/clients" class="newform" autocomplete="off">

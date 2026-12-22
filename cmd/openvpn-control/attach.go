@@ -19,7 +19,7 @@ import (
 )
 
 const attachPKI = "/etc/openvpn/server/easy-rsa/pki"
-func (a *App) attached() bool { return a.cfg.Backend == "angristan" }
+func (a *App) attached() bool { return a.cfg.Backend == "angristan" || a.cfg.Backend == "nyr" }
 
 // Read the EasyRSA index, not the presence of a private key. Never import the
 // server certificate or accept names that cannot safely be used in a path.
@@ -64,7 +64,9 @@ func (a *App) createAttached(w http.ResponseWriter,r *http.Request,name,comment 
  if _,err:=os.Lstat(path);!errors.Is(err,os.ErrNotExist){http.Error(w,"profile already exists or unavailable",409);return}
  // Keep server-provided template, including tls-crypt-v2, and rewrite only
  // the three explicitly editable fields in the new profile.
- if err:=a.installer("client","add",name,"--cert-days",strconv.Itoa(days),"--output",path);err!=nil {http.Error(w,"installer failed; inspect PKI before retry",500);return}
+ var createErr error
+ if a.cfg.Backend == "nyr" { createErr = createNyrClient(vpnServerDir, path, name, days, host, port, verb) } else { createErr = a.installer("client","add",name,"--cert-days",strconv.Itoa(days),"--output",path) }
+ if createErr!=nil {http.Error(w,"client creation failed; inspect PKI before retry",500);return}
  b,err:=os.ReadFile(path);if err==nil {var updated string; updated,err=rewriteAttachProfile(string(b),host,port,verb);if err==nil {err=atomicWrite(path,[]byte(updated),0600)}}
  if err!=nil {http.Error(w,"certificate created; profile requires manual inspection",500);return}
  if err=a.syncAttached();err!=nil {http.Error(w,"certificate created; inventory unavailable",500);return}
@@ -82,7 +84,9 @@ func rewriteAttachProfile(body,host string,port,verb int)(string,error){
  return strings.Join(lines,"\n"),nil
 }
 func (a *App) revokeAttached(w http.ResponseWriter,r *http.Request,c Client){
- if err:=a.installer("client","revoke",c.Name,"--force");err!=nil {http.Error(w,"revocation failed; inspect PKI before retry",500);return}
+ var revokeErr error
+ if a.cfg.Backend == "nyr" { revokeErr = revokeNyrClient(vpnServerDir, c.Name) } else { revokeErr = a.installer("client","revoke",c.Name,"--force") }
+ if revokeErr!=nil {http.Error(w,"revocation failed; inspect PKI before retry",500);return}
  if err:=a.syncAttached();err!=nil {http.Error(w,"revoked; inventory unavailable",500);return}
  if _,ok:=a.clients[c.Name];ok {http.Error(w,"revocation not confirmed",500);return}
  _=os.Remove(a.profilePath(c.Name))
@@ -109,3 +113,4 @@ func (a *App) unixStatus()(map[string]Live,error){
  for scanner.Scan(){line:=strings.TrimSuffix(scanner.Text(),"\r");body.WriteString(line+"\n");if line=="END"{return parseManagementStatus(body.String())}}
  if err=scanner.Err();err!=nil{return nil,err};return nil,errors.New("incomplete UNIX management status")
 }
+

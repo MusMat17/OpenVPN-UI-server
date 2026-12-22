@@ -4,7 +4,7 @@ on:
     branches: [feature/attach-existing-openvpn]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   attach:
     runs-on: ubuntu-24.04
@@ -13,13 +13,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-      - run: |
-          go test ./...
+      - name: Fetch pinned EasyRSA test fixture
+        run: |
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/easyrsa.tgz" https://github.com/OpenVPN/easy-rsa/releases/download/v3.2.6/EasyRSA-3.2.6.tgz
+          echo "c2572990ce91112eef8d1b8e4a3b58790da95b68501785c621f69121dfbd22d7  $RUNNER_TEMP/easyrsa.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/easyrsa.tgz" -C "$RUNNER_TEMP"
+      - name: Test and build
+        run: |
+          TEST_EASYRSA_DIR="$RUNNER_TEMP/EasyRSA-3.2.6" go test -v ./...
           go vet ./...
           bash -n attach-ui.sh
           python3 -m unittest discover -s tests
           bash build.sh
           sha256sum bin/openvpn-control-linux-amd64 > SHA256SUMS
+          tar -czf attach-linux-amd64.tar.gz bin/openvpn-control-linux-amd64 SHA256SUMS attach-ui.sh ATTACH.md
+          sha256sum attach-linux-amd64.tar.gz > attach-linux-amd64.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: attach-linux-amd64
@@ -28,3 +36,14 @@ jobs:
             SHA256SUMS
             attach-ui.sh
             ATTACH.md
+      - name: Publish tested Attach preview
+        if: github.ref == 'refs/heads/feature/attach-existing-openvpn'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.2.0-attach.1"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; use a new version for subsequent source changes."
+          else
+            gh release create "$tag" attach-linux-amd64.tar.gz attach-linux-amd64.tar.gz.sha256 --target "$GITHUB_SHA" --prerelease --title "OpenVPN Control Attach 0.2.0 preview 1" --notes "Experimental Attach Mode for Nyr TLS-Crypt and Angristan PKI/UNIX management. Does not reinstall or restart OpenVPN. See ATTACH.md before installation."
+          fi

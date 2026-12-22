@@ -59,6 +59,7 @@ type Config struct {
     Backend string `json:"backend"`
     Installer string `json:"installer"`
     ManagementSocket string `json:"management_socket"`
+    StatusFile string `json:"status_file"`
     ProfileDir string `json:"profile_dir"`
 
 	BindIP    string `json:"bind_ip"`
@@ -218,6 +219,7 @@ type Row struct {
 }
 type View struct {
     Attach bool
+    Backend string
 
     AssetVersion string
     ServerReachable bool
@@ -275,7 +277,7 @@ func main() {
     if err := a.loadProfileSettings(); err != nil {
         log.Fatalf("profile settings: %v", err)
     }
-    if cfg.Backend != "" && cfg.Backend != "angristan" { log.Fatal("unsupported backend") }
+    if cfg.Backend != "" && cfg.Backend != "angristan" && cfg.Backend != "nyr" { log.Fatal("unsupported backend") }
     if a.attached() { if err := a.syncAttached(); err != nil { log.Fatal(err) } }
     a.refreshConnections()
     go a.monitorConnections()
@@ -565,7 +567,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 			active++
 		}
 	}
-	v := View{Attach: a.attached(), AssetVersion: assetVersion, Rows: rows, Active: active, Total: len(rows), ServerReachable: serverReachable, CSRF: s.CSRF, Message: r.URL.Query().Get("msg"), VPNPort: strconv.Itoa(a.cfg.VPNPort), VPNProto: strings.ToUpper(a.cfg.VPNProto), LAN: a.cfg.LAN, VPNHost: a.cfg.VPNHost, ExternalHost: profile.ExternalHost, ExternalPort: profile.ExternalPort, Verb: profile.Verb, BindIP: a.cfg.BindIP, ClientProto: map[bool]string{true:"tcp-client",false:"udp"}[a.cfg.VPNProto == "tcp"], Now: time.Now().Format("02.01.2006 15:04")}
+	v := View{Attach: a.attached(), Backend: a.cfg.Backend, AssetVersion: assetVersion, Rows: rows, Active: active, Total: len(rows), ServerReachable: serverReachable, CSRF: s.CSRF, Message: r.URL.Query().Get("msg"), VPNPort: strconv.Itoa(a.cfg.VPNPort), VPNProto: strings.ToUpper(a.cfg.VPNProto), LAN: a.cfg.LAN, VPNHost: a.cfg.VPNHost, ExternalHost: profile.ExternalHost, ExternalPort: profile.ExternalPort, Verb: profile.Verb, BindIP: a.cfg.BindIP, ClientProto: map[bool]string{true:"tcp-client",false:"udp"}[a.cfg.VPNProto == "tcp"], Now: time.Now().Format("02.01.2006 15:04")}
 	if e := a.t.ExecuteTemplate(w, "dashboard.html", v); e != nil {
 		log.Print(e)
 	}
@@ -1000,7 +1002,7 @@ func updateLastConnected(clients map[string]Client, online map[string]Live) bool
 func (a *App) refreshConnections() {
     var online map[string]Live
     var err error
-    if a.attached() { online,err = a.unixStatus() } else { online,err = queryManagementConnections() }
+    if a.attached() { online,err = a.attachStatus() } else { online,err = queryManagementConnections() }
     reachable := err == nil
     if err != nil {
         // Fallback is only for the online-client snapshot. A management error
@@ -1077,3 +1079,4 @@ func sortStrings(a []string) {
 		}
 	}
 }
+
